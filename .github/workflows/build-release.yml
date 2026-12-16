@@ -63,7 +63,7 @@ jobs:
         env:
           LUC_R1_KEYSTORE_PASSWORD: ${{ secrets.LUC_R1_KEYSTORE_PASSWORD }}
           LUC_R1_KEY_PASSWORD: ${{ secrets.LUC_R1_KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease
+        run: sh gradlew :app:assembleRelease
 
       - name: Prepare OTA files
         id: ota
