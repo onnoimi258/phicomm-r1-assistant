@@ -1,0 +1,10 @@
+# Khóa ký và bí mật: tuyệt đối không đưa lên kho công khai
+*.keystore
+*.jks
+keystore.properties
+.env
+# File đóng gói tạm
+*.apk
+*.aab
+# Nghiên cứu mã nguồn ngoài, không thuộc dự án chính
+research/

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trợ lý R1 — Giai đoạn 1</title>
+<style>
+body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:0;background:#f4f6f8;color:#17202a}
+main{max-width:680px;margin:0 auto;padding:20px}
+.card{background:#fff;border:1px solid #d9e1e8;border-radius:18px;padding:18px;margin:14px 0}
+button{border:1px solid #b9c6d2;background:#fff;border-radius:999px;padding:10px 14px;font-size:15px;cursor:pointer}
+.primary{background:#087f5b;border-color:#087f5b;color:#fff;font-weight:700}
+input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #b9c6d2;border-radius:12px;font-size:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.muted{color:#61707d;font-size:14px;line-height:1.5}
+.item{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #e5ebef}
+.item:last-child{border-bottom:0}
+.time{font-size:22px;font-weight:800}
+#feedback{color:#087f5b;font-weight:600;line-height:1.5}
+</style>
+</head>
+<body>
+<main>
+  <h1>Trợ lý R1 — Giai đoạn 1</h1>
+  <p class="muted">Nói là AI tự tạo lịch. Cập nhật OTA có ngay từ bản đầu, không cài lại từ đầu mỗi lần up bản mới.</p>
+
+  <section class="card">
+    <h2>Nói để tạo lịch</h2>
+    <input id="command" value="7 giờ 30 sáng hằng ngày nhắc uống thuốc" aria-label="Câu lệnh">
+    <div class="row">
+      <button class="primary" id="create">AI tạo lịch</button>
+      <button data-example="Sau 10 phút nhắc uống nước">Sau 10 phút uống nước</button>
+      <button data-example="Bảy giờ rưỡi tối nhắc chuẩn bị đồ đi dạy">7:30 tối chuẩn bị đồ</button>
+    </div>
+    <p id="feedback"></p>
+  </section>
+
+  <section class="card">
+    <h2>Lịch AI đã tạo</h2>
+    <div id="list"></div>
+  </section>
+
+  <section class="card">
+    <h2>Cập nhật OTA</h2>
+    <p>Phiên bản hiện tại: <strong>0.1.0</strong></p>
+    <p class="muted">Loa tự kiểm tra bản mới, tải về, kiểm tra mã an toàn, sao lưu lịch/cài đặt rồi hỏi trước khi cài đè.</p>
+    <div class="row">
+      <button id="checkUpdate">Kiểm tra bản mới</button>
+      <button class="primary" id="installUpdate" hidden>Cập nhật lên 0.2.0</button>
+    </div>
+    <p id="updateStatus" class="muted"></p>
+  </section>
+</main>
+<script src="../src/reminder-parser.js"></script>
+<script src="../src/ota.js"></script>
+<script>
+const reminders = [{time:'07:30', text:'Uống thuốc', repeat:'daily'}];
+const list = document.getElementById('list');
+const feedback = document.getElementById('feedback');
+function render(){
+  list.innerHTML = reminders.map(r => `<div class="item"><div><div class="time">${r.time}</div><div>${r.text}</div><div class="muted">${r.repeat === 'daily' ? 'Hằng ngày' : 'Một lần'} · Tạo bằng giọng nói</div></div></div>`).join('');
+}
+function create(text){
+  const parsed = window.parseReminderCommand(text);
+  if(!parsed){ feedback.textContent = 'AI chưa hiểu rõ giờ hoặc việc cần nhắc.'; return; }
+  reminders.push(parsed);
+  reminders.sort((a,b)=>a.time.localeCompare(b.time));
+  feedback.textContent = `AI đã tự tạo lịch ${parsed.time}: ${parsed.text}`;
+  render();
+}
+document.getElementById('create').onclick = () => create(document.getElementById('command').value);
+document.querySelectorAll('[data-example]').forEach(b => b.onclick = () => {
+  document.getElementById('command').value = b.dataset.example;
+  create(b.dataset.example);
+});
+document.getElementById('checkUpdate').onclick = () => {
+  const manifest = {versionName:'0.2.0',versionCode:2,apkUrl:'https://example.com/app.apk',sha256:'a'.repeat(64)};
+  const decision = window.decideOtaUpdate({currentVersionCode:1,manifest,mode:'ask'});
+  document.getElementById('updateStatus').textContent = decision.action === 'ask'
+    ? 'Có bản 0.2.0. Loa hỏi trước khi cài, lịch và cài đặt được giữ nguyên.'
+    : 'Chưa có bản mới.';
+  document.getElementById('installUpdate').hidden = decision.action !== 'ask';
+};
+document.getElementById('installUpdate').onclick = () => {
+  document.getElementById('updateStatus').textContent = 'Demo: đã cài đè lên 0.2.0, lịch nhắc vẫn còn nguyên.';
+  document.getElementById('installUpdate').hidden = true;
+};
+render();
+</script>
+</body>
+</html>
