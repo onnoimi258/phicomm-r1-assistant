@@ -296,11 +296,25 @@ function sendChat(){const t=$('chatIn').value.trim();if(!t)return;$('chatIn').va
  setTimeout(()=>{$('chat').insertAdjacentHTML('beforeend','<div class="msg bot">Loa đang trả lời bằng giọng nói, bạn nghe trên loa nhé.</div>');$('chat').scrollTop=$('chat').scrollHeight},700)}
 async function loadWifi(){if(demo){$('wifiInfo').innerHTML='Đang nối: <b>Wi-Fi nhà</b>';return}
  try{const w=await api('/api/wifi/state');$('wifiInfo').innerHTML='Đang nối: <b>'+esc(w.ssid||w.current||'—')+'</b>'+(w.ip?' · IP '+esc(w.ip):'')}catch(e){$('wifiInfo').textContent='Chưa đọc được Wi-Fi'}}
-async function checkUpdate(){if(demo)return toast('Xem thử: chưa có bản mới');$('updInfo').textContent='Đang kiểm tra…';
- try{await post('/api/update/check');const u=await api('/api/update/state');
-  $('updInfo').textContent=u.available?('Có bản mới '+u.version_name):'Loa đang ở bản mới nhất';
-  $('updBtn').disabled=!u.available}catch(e){$('updInfo').textContent='Kiểm tra chưa được'}}
-async function installUpdate(){try{await post('/api/update/install');toast('Loa đang cập nhật, đừng rút điện')}catch(e){toast('Cập nhật chưa được')}}
+let updTimer=null;
+function showUpd(u){if(!u)return;
+ if(u.current_name)$('verName').textContent='R1 của LỰC V'+u.current_name;
+ $('verNew').textContent=u.available?('Đã có bản mới: R1 của LỰC V'+u.latest_name):'Đang là bản mới nhất';
+ const busy=u.busy||['checking','downloading','installing'].includes(u.state);
+ $('updBarWrap').style.display=busy?'block':'none';
+ const pct=Math.max(0,Math.min(100,Math.round(u.progress||0)));
+ $('updBar').style.width=pct+'%';
+ const label={checking:'Đang kiểm tra bản mới…',downloading:'Đang tải bản mới: '+pct+'%',installing:'Đang cài bản mới: '+pct+'%',done:'Cài xong ✓ Loa sẽ khởi động lại app',error:'Lỗi cập nhật: '+(u.error||'')};
+ $('updPct').textContent=label[u.state]||(busy?pct+'%':'');
+ $('updBtn').textContent=u.state==='downloading'?'Đang tải '+pct+'%':u.state==='installing'?'Đang cài '+pct+'%':'Cài bản mới';
+ $('updBtn').disabled=busy;
+ if(u.state==='done'){clearInterval(updTimer);updTimer=null;setTimeout(loadState,4000)}}
+async function pollUpd(){try{showUpd(await api('/api/update/state'))}catch(e){}}
+function startPoll(){if(updTimer)clearInterval(updTimer);pollUpd();updTimer=setInterval(pollUpd,1000)}
+async function checkUpdate(){if(demo)return toast('Xem thử');startPoll();
+ try{showUpd(await post('/api/update/check'));setTimeout(pollUpd,1500)}catch(e){toast('Kiểm tra chưa được')}}
+async function installUpdate(){if(demo)return toast('Xem thử');startPoll();
+ try{showUpd(await post('/api/update/install'))}catch(e){toast('Cài chưa được')}}
 async function loadApps(){if(demo){$('apps').innerHTML='<div class="item"><div class="grow"><div class="t">R1 của Lực</div><div class="s">vn.luc.r1assistant · bản xem thử</div></div></div>';return}
  $('apps').innerHTML='<div class="stat">Đang đọc…</div>';
  try{const r=await api('/api/apps');const list=r.apps||[];
@@ -361,7 +375,7 @@ async function testLlm(){if(demo)return toast('Xem thử');const pr=$('llmProvid
 async function saveWake(){if(demo)return toast('Xem thử: đã chọn câu gọi loa');
  try{await post('/api/setup/wake?engine='+$('wakeEngine').value);toast('Đã lưu câu gọi, khởi động lại app để áp dụng')}catch(e){toast('Lưu chưa được')}}
 async function saveMusic(){await setKey('music_url',$('musicUrl').value.trim());toast('Đã lưu máy chủ nhạc, qua tab Nhạc tìm bài thử nhé');loadState()}
-loadState();loadAlarms();setInterval(()=>{loadState();loadAlarms()},15000);
+loadState();loadAlarms();pollUpd();setInterval(()=>{loadState();loadAlarms()},15000);
 </script>
 </body>
 </html>
