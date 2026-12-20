@@ -84,7 +84,7 @@ label.lbl{font-size:13px;color:var(--muted);display:block;margin:12px 0 6px}
 <div class="grid">
 <div class="card"><div class="stat">Trợ lý<b id="stAssistant">Xiaozhi</b></div>
 <div class="rowflex" style="margin-top:12px"><button class="btn" onclick="wake()">🎙 Gọi trợ lý</button>
-<button class="btn ghost" id="pauseBtn" onclick="togglePause()">Tắt nghe</button></div></div>
+<button class="btn ghost" id="pauseBtn" onclick="togglePause()">Tắt từ đánh thức</button></div></div>
 <div class="card"><div class="stat">Âm lượng loa<b><span id="volVal">–</span>%</b></div>
 <input type="range" id="vol" min="0" max="100" value="40" oninput="setVol(this.value)"></div>
 </div>
@@ -174,6 +174,8 @@ label.lbl{font-size:13px;color:var(--muted);display:block;margin:12px 0 6px}
 <button class="btn ghost" onclick="testLlm()">Kiểm tra khóa</button></div>
 <div class="s" id="llmMsg" style="color:var(--muted);font-size:13px;margin-top:8px"></div></div></div>
 <div class="card"><h2>👂 Từ đánh thức</h2>
+<div class="item"><div class="grow"><div class="t">Bật từ đánh thức</div><div class="s" id="wakeState">Loa đang nghe câu gọi</div></div>
+<label class="switch"><input type="checkbox" id="wakeOn" checked onchange="setWakeOn(this.checked)"><span></span></label></div>
 <label class="lbl">Câu gọi loa</label><select id="wakeEngine" onchange="saveWake()">
 <option value="nabu">OK Nabu</option><option value="mai_oi">Mai ơi</option></select>
 <label class="lbl">Độ nhạy nghe từ đánh thức</label>
@@ -285,8 +287,12 @@ async function setVol(v){$('volVal').textContent=v;if(!demo)try{await api('/api/
 async function setKey(k,v){if(demo)return toast('Xem thử: đã chọn '+v);try{await api('/api/set?key='+k+'&value='+encodeURIComponent(v));toast('Đã lưu')}catch(e){toast('Loa chưa nhận được, thử lại sau')}}
 async function say(t){if(demo)return toast('Xem thử: loa sẽ nghe “'+t+'”');
  try{await api('/api/say?text='+encodeURIComponent(t));toast('Đã gửi cho loa')}catch(e){toast('Gửi chưa được')}}
-async function wake(){if(demo)return toast('Xem thử: loa bắt đầu nghe');try{await post('/api/voice/wake');toast('Loa đang nghe, bạn nói đi')}catch(e){}}
-async function togglePause(){paused=!paused;$('pauseBtn').textContent=paused?'Nghe lại':'Tắt nghe';
+async function wake(){if(demo)return toast('Xem thử: loa bắt đầu nghe');try{await api('/api/led?state=listening');await post('/api/voice/wake');toast('Đèn sáng rồi, loa đang đợi bạn nói')}catch(e){toast('Gọi chưa được')}}
+async function setWakeOn(on){paused=!on;$('pauseBtn').textContent=paused?'Bật từ đánh thức':'Tắt từ đánh thức';
+ const w=$('wakeOn');if(w)w.checked=on;const ws=$('wakeState');if(ws)ws.textContent=on?'Loa đang nghe câu gọi':'Loa tạm không nghe câu gọi';
+ if(!demo)try{await post('/api/voice/pause?on='+(paused?1:0))}catch(e){}
+ toast(on?'Đã bật từ đánh thức':'Đã tắt từ đánh thức')}
+async function togglePause(){await setWakeOn(paused)}
  if(!demo)try{await post('/api/voice/pause?on='+(paused?1:0))}catch(e){}
  toast(paused?'Loa tạm không nghe từ đánh thức':'Loa nghe lại rồi')}
 async function loadMedia(){if(demo)return;try{const m=await api('/api/media/state');
@@ -307,6 +313,8 @@ async function playItem(i){try{await post('/api/media/play',{items:window._items
 async function loadStations(){if(demo){$('stations').innerHTML=['VOV Giao thông Hà Nội','VOV1','FM 90 MHz'].map(n=>`<div class="item"><div class="grow"><div class="t">${n}</div></div><button class="btn ghost">Nghe</button></div>`).join('');return}
  try{const r=await api('/api/radio/stations');const list=r.stations||r||[];
   $('stations').innerHTML=list.map(s=>`<div class="item"><div class="grow"><div class="t">${esc(s.name||s.id)}</div></div><button class="btn ghost" onclick="playStation('${esc(s.id)}')">Nghe</button></div>`).join('')||'<div class="stat">Chưa có đài nào</div>'}catch(e){}}
+async function playDirect(url,name){if(demo)return toast('Xem thử: '+name);
+ try{await post('/api/media/play',{items:[{video_id:'direct:'+url,title:name,artist:'Radio',url:url}],start_index:0});toast('Loa đang mở '+name);setTimeout(loadMedia,800)}catch(e){toast('Mở đài chưa được')}}
 async function playStation(id){try{await api('/api/radio/play?id='+encodeURIComponent(id));toast('Loa đang mở đài')}catch(e){toast('Mở đài chưa được')}}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function loadAlarms(){if(demo){alarms=[{id:1,enabled:true,time:'07:30',days:[0,1,2,3,4,5,6],label:'Uống thuốc'}];renderAlarms();return}
@@ -404,8 +412,7 @@ async function addToPlaylist(i){const track=window._items&&window._items[i];if(!
 const LLM_BASE={groq:'https://api.groq.com/openai/v1',gemini:'https://generativelanguage.googleapis.com/v1beta/openai',openrouter:'https://openrouter.ai/api/v1',deepseek:'https://api.deepseek.com/v1',openai:'https://api.openai.com/v1',claude:'https://api.anthropic.com/v1'};
 function setMode(m){$('xzBox').style.display=m==='xiaozhi'?'block':'none';$('llmBox').style.display=m==='xiaozhi'?'none':'block';
  if(m==='claude')$('llmProvider').value='claude';
- if(m==='free'&&$('llmProvider').value==='claude')$('llmProvider').value='groq';
- if(!demo)setKey('voice_server','xiaozhi')}
+ if(m==='free'&&$('llmProvider').value==='claude')$('llmProvider').value='groq'}
 async function saveOta(){await setKey('ota_url',$('otaUrl').value.trim());toast('Đã lưu máy chủ Xiaozhi, khởi động lại app để loa nối lại')}
 async function saveLlm(){const pr=$('llmProvider').value;
  await setKey('llm_provider',pr);await setKey('llm_base_url',LLM_BASE[pr]||'');
