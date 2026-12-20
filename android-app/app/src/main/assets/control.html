@@ -149,7 +149,11 @@ label.lbl{font-size:13px;color:var(--muted);display:block;margin:12px 0 6px}
 <label class="lbl">Máy chủ Xiaozhi (địa chỉ OTA)</label>
 <div class="rowflex"><input type="text" id="otaUrl" value="https://api.tenclass.net/xiaozhi/ota/">
 <button class="btn ghost" onclick="saveOta()">Lưu</button></div>
-<small class="note">Chưa kích hoạt thì loa chưa nói chuyện được. Kích hoạt xong bấm Gọi trợ lý ở tab Tổng quan để thử.</small></div>
+<label class="lbl">Địa chỉ MAC của loa (Xiaozhi nhận diện loa theo MAC này)</label>
+<div class="stat" id="macNow">Đang đọc…</div>
+<select id="macMode" onchange="saveMac()"><option value="real">MAC thật của loa (đã kích hoạt Xiaozhi trước đây)</option>
+<option value="random">MAC ngẫu nhiên (loa mới, cần kích hoạt lại)</option></select>
+<small class="note">Đổi MAC xong khởi động lại app ở mục Loa. Chưa kích hoạt thì loa chưa nói chuyện được. Kích hoạt xong bấm Gọi trợ lý ở tab Tổng quan để thử.</small></div>
 <label class="item" style="cursor:pointer"><input type="radio" name="amode" value="free" onchange="setMode('free')">
 <span class="grow"><span class="t">AI miễn phí khác · Groq / Gemini / OpenRouter</span><div class="s">Cần khóa API miễn phí của hãng đó.</div></span></label>
 <label class="item" style="cursor:pointer"><input type="radio" name="amode" value="claude" onchange="setMode('claude')">
@@ -231,6 +235,8 @@ async function loadState(){try{const s=await api('/api/state');demo=false;
  if(s.activation_code){$('actCode').textContent=s.activation_code;$('actMsg').textContent='Vào xiaozhi.me, thêm thiết bị, nhập mã này để kích hoạt loa.'}
  else{$('actCode').textContent='Đã kích hoạt ✓';$('actMsg').textContent='Loa đã nối Xiaozhi.'}
  if(s.ota_url)$('otaUrl').value=s.ota_url;
+ if(s.device_id)$('macNow').innerHTML='MAC đang dùng: <b>'+esc(s.device_id)+'</b>';
+ if(s.mac_mode)$('macMode').value=s.mac_mode;
  if(s.wake_engine)$('wakeEngine').value=s.wake_engine;
  if(s.wake_sensitivity!=null)$('wakeSens').value=s.wake_sensitivity;
  if(s.llm_provider)$('llmProvider').value=s.llm_provider;
@@ -261,9 +267,9 @@ async function togglePlay(){await media(playing?'pause':'resume')}
 async function search(){const q=$('q').value.trim();if(!q)return;
  if(demo){$('results').innerHTML='<div class="item"><div class="grow"><div class="t">Bài mẫu cho “'+esc(q)+'”</div><div class="s">Xem thử giao diện</div></div><button class="btn">Phát</button></div>';return}
  $('results').innerHTML='<div class="stat" style="padding:10px 0">Đang tìm…</div>';
- try{const r=await api('/api/media/search?q='+encodeURIComponent(q));const items=r.items||r.results||[];
-  $('results').innerHTML=items.length?items.map((it,i)=>`<div class="item"><div class="grow"><div class="t">${esc(it.title||'')}</div><div class="s">${esc(it.artist||it.channel||'')}</div></div><button class="btn ghost" title="Thêm vào danh sách phát" onclick="addToPlaylist(${i})">+</button><button class="btn" onclick="playItem(${i})">Phát</button></div>`).join(''):'<div class="stat" style="padding:10px 0">Không thấy bài nào</div>';
-  window._items=items;}catch(e){$('results').innerHTML='<div class="stat" style="padding:10px 0">Tìm chưa được, kiểm tra máy chủ nhạc</div>'}}
+ try{const r=await api('/api/yt/search?q='+encodeURIComponent(q));const items=(r.results||[]).map(v=>({video_id:v.id,title:v.title,artist:v.channel,duration:v.duration,thumbnail:v.thumbnail}));
+  $('results').innerHTML=items.length?items.map((it,i)=>`<div class="item">${it.thumbnail?`<img src="${esc(it.thumbnail)}" style="width:72px;height:54px;object-fit:cover;border-radius:8px">`:''}<div class="grow"><div class="t">${esc(it.title||'')}</div><div class="s">${esc(it.artist||'')}</div><div class="s">${esc(it.duration||'')}</div></div><button class="btn ghost" title="Thêm vào danh sách phát" onclick="addToPlaylist(${i})">+</button><button class="btn" onclick="playItem(${i})">▶ Phát</button></div>`).join(''):'<div class="stat" style="padding:10px 0">Không thấy bài nào</div>';
+  window._items=items;}catch(e){$('results').innerHTML='<div class="stat" style="padding:10px 0">Tìm chưa được trên YouTube, thử lại sau</div>'}}
 async function playItem(i){try{await post('/api/media/play',{items:window._items,start_index:i});toast('Loa đang phát');setTimeout(loadMedia,800)}catch(e){toast('Phát chưa được')}}
 async function loadStations(){if(demo){$('stations').innerHTML=['VOV Giao thông Hà Nội','VOV1','FM 90 MHz'].map(n=>`<div class="item"><div class="grow"><div class="t">${n}</div></div><button class="btn ghost">Nghe</button></div>`).join('');return}
  try{const r=await api('/api/radio/stations');const list=r.stations||r||[];
@@ -372,6 +378,7 @@ async function testLlm(){if(demo)return toast('Xem thử');const pr=$('llmProvid
  try{const q='base_url='+encodeURIComponent(LLM_BASE[pr]||'')+'&api_key='+encodeURIComponent($('llmKey').value.trim())+'&model='+encodeURIComponent($('llmModel').value.trim());
   const r=await api('/api/llm/test?'+q);$('llmMsg').textContent=r.ok?'Khóa dùng được ✓':('Chưa được: '+(r.error||'kiểm tra lại khóa/model'))}
  catch(e){$('llmMsg').textContent='Kiểm tra chưa được, xem lại mạng'}}
+async function saveMac(){await setKey('mac_mode',$('macMode').value);toast('Đã lưu MAC, khởi động lại app để áp dụng')}
 async function saveWake(){if(demo)return toast('Xem thử: đã chọn câu gọi loa');
  try{await post('/api/setup/wake?engine='+$('wakeEngine').value);toast('Đã lưu câu gọi, khởi động lại app để áp dụng')}catch(e){toast('Lưu chưa được')}}
 async function saveMusic(){await setKey('music_url',$('musicUrl').value.trim());toast('Đã lưu máy chủ nhạc, qua tab Nhạc tìm bài thử nhé');loadState()}

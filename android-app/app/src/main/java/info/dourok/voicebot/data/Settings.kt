@@ -232,6 +232,10 @@ object Settings {
         get() = prefs.getString("ha_pipeline", "")!!
         set(v) = prefs.edit().putString("ha_pipeline", v).apply()
     /** Who answers the wake word: "xiaozhi" (the server from the OTA url) or "ha" (Home Assistant Assist). */
+    /** "real" = MAC Wi-Fi thật của loa (đã kích hoạt Xiaozhi), "random" = MAC ngẫu nhiên. */
+    var macMode: String
+        get() = prefs.getString("mac_mode", "real")!!
+        set(v) = prefs.edit().putString("mac_mode", v).apply()
     var voiceServer: String
         get() = prefs.getString("voice_server", "xiaozhi")!!
         set(v) = prefs.edit().putString("voice_server", v).apply()

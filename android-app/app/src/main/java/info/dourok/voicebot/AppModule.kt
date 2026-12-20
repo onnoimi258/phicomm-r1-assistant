@@ -54,13 +54,36 @@ object AppModule {
     @Provides
     @Singleton
     fun provideDeviceInfo(sp: SharedPreferences): DeviceInfo {
-        sp.getString("device_id", null)?.let {
-            println(it)
-            return fromJsonToDeviceInfo(it)
-        }?:run {
-            val deviceInfo = DummyDataGenerator.generate()
+        // Xiaozhi nhận diện loa theo MAC thật và chủ loa đã kích hoạt MAC đó trước đây
+        // (qua app cũ), nên phải dùng MAC Wi-Fi thật của loa, không dùng MAC ngẫu nhiên.
+        val realMac = if (sp.getString("mac_mode", "real") == "random") null else realWifiMac()
+        val stored = sp.getString("device_id", null)?.let { fromJsonToDeviceInfo(it) }
+        val base = stored ?: DummyDataGenerator.generate()
+        val deviceInfo = if (realMac != null && base.mac_address != realMac) {
+            base.copy(mac_address = realMac)
+        } else {
+            base
+        }
+        if (stored == null || deviceInfo != stored) {
             sp.edit { putString("device_id", deviceInfo.toJson()) }
-            return deviceInfo
+        }
+        return deviceInfo
+    }
+
+    private fun realWifiMac(): String? {
+        return try {
+            val interfaces = java.net.NetworkInterface.getNetworkInterfaces()
+            while (interfaces.hasMoreElements()) {
+                val ni = interfaces.nextElement()
+                if (ni.name != "wlan0") continue
+                val bytes = ni.hardwareAddress ?: continue
+                if (bytes.size != 6) continue
+                val mac = bytes.joinToString(":") { String.format("%02x", it) }
+                if (mac != "02:00:00:00:00:00") return mac
+            }
+            null
+        } catch (e: Exception) {
+            null
         }
     }
 

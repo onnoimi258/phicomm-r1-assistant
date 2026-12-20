@@ -487,6 +487,7 @@ class ControlServer @Inject constructor(
             "wake_engine" -> Settings.wakeEngine = v
             "ota_url" -> Settings.otaUrl = v
             "music_url" -> Settings.musicUrl = v
+            "mac_mode" -> Settings.macMode = v
             "auto_update" -> Settings.autoUpdate = v == "true"
             "pause_on_music" -> Settings.pauseOnMusic = v == "true"
             "announce_ip" -> Settings.announceIp = v == "true"
@@ -632,6 +633,7 @@ class ControlServer @Inject constructor(
         // Identity the server knows this device by, and the code its owner types into the server
         // console while it is still unbound ("" once bound). See ServerProvisioner.
         o.put("device_id", deviceInfo.mac_address)
+        o.put("mac_mode", Settings.macMode)
         o.put("app_version", appVersion)
         o.put("activation_code", ServerProvisioner.activationCode)
         o.put("activation_msg", ServerProvisioner.activationMessage)
