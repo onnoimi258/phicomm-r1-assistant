@@ -152,6 +152,9 @@ label.lbl{font-size:13px;color:var(--muted);display:block;margin:12px 0 6px}
 <div class="rowflex" style="margin-top:12px"><button class="btn ghost" onclick="checkUpdate()">Kiểm tra bản mới</button>
 <button class="btn" id="updBtn" onclick="installUpdate()" disabled>Cài bản mới</button></div>
 <small class="note">Cập nhật qua mạng, không cần cài lại từ đầu, lịch nhắc và cài đặt được giữ nguyên.</small></div>
+<div class="card"><h2>📦 App đã cài trên loa</h2><div id="apps"><div class="stat">Bấm nút dưới để xem</div></div>
+<div style="margin-top:12px"><button class="btn ghost" onclick="loadApps()">Xem danh sách app</button></div>
+<small class="note">Chỉ liệt kê app cài thêm, không gồm app hệ thống. Muốn xoá app nào, chụp danh sách gửi Muse để làm file xoá đúng app đó.</small></div>
 <div class="card"><h2>🛠 Loa</h2>
 <div class="rowflex"><button class="btn ghost" onclick="restartApp()">Khởi động lại app</button></div>
 <small class="note">Chỉ khởi động lại ứng dụng trợ lý, không rút điện loa.</small></div>
@@ -251,6 +254,11 @@ async function checkUpdate(){if(demo)return toast('Xem thử: chưa có bản m�
   $('updInfo').textContent=u.available?('Có bản mới '+u.version_name):'Loa đang ở bản mới nhất';
   $('updBtn').disabled=!u.available}catch(e){$('updInfo').textContent='Kiểm tra chưa được'}}
 async function installUpdate(){try{await post('/api/update/install');toast('Loa đang cập nhật, đừng rút điện')}catch(e){toast('Cập nhật chưa được')}}
+async function loadApps(){if(demo){$('apps').innerHTML='<div class="item"><div class="grow"><div class="t">R1 của Lực</div><div class="s">vn.luc.r1assistant · bản xem thử</div></div></div>';return}
+ $('apps').innerHTML='<div class="stat">Đang đọc…</div>';
+ try{const r=await api('/api/apps');const list=r.apps||[];
+  $('apps').innerHTML=list.length?list.map(a=>`<div class="item"><div class="grow"><div class="t">${esc(a.name)}${a.self?' (app này)':''}</div><div class="s">${esc(a.package)} · ${esc(a.version||'')} · ${a.enabled?'đang bật':'đang tắt'}</div></div></div>`).join(''):'<div class="stat">Không thấy app cài thêm nào</div>'}
+ catch(e){$('apps').innerHTML='<div class="stat">Đọc chưa được, loa cần cập nhật bản mới trước</div>'}}
 async function restartApp(){if(demo)return toast('Xem thử');try{await post('/api/restart');toast('App đang khởi động lại')}catch(e){}}
 let playlists=[];
 async function loadPlaylists(){if(demo){playlists=[{id:'demo1',name:'Nhạc thư giãn',tracks:[{video_id:'a',title:'Bài mẫu 1',artist:'Ca sĩ mẫu'},{video_id:'b',title:'Bài mẫu 2',artist:'Ca sĩ mẫu'}]}];renderPlaylists();return}

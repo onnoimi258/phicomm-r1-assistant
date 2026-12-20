@@ -254,6 +254,7 @@ class ControlServer @Inject constructor(
             }
             "/api/media/state" -> json(buildMediaState())
             // Danh sách phát cá nhân lưu trên loa (media/Playlists.kt).
+            "/api/apps" -> json(buildApps())
             "/api/playlists" -> json(info.dourok.voicebot.media.Playlists.stateJson(context.filesDir))
             "/api/playlists/create" -> json(if (sameOrigin(session)) handlePlaylist(session) { b ->
                 info.dourok.voicebot.media.Playlists.create(context.filesDir, b.optString("name", ""))
@@ -1172,6 +1173,31 @@ class ControlServer @Inject constructor(
         val items = root.optJSONArray("items")
             ?: return """{"ok":false,"error":"items must be a JSON array"}"""
         return playItems(items, root.optInt("start_index", 0))
+    }
+
+    /** App bên thứ ba đã cài trên loa, để chủ loa xem app nào thừa trước khi xoá/tắt. */
+    private fun buildApps(): String {
+        val pm = context.packageManager
+        val arr = JSONArray()
+        val apps = pm.getInstalledApplications(android.content.pm.PackageManager.GET_META_DATA)
+        for (app in apps) {
+            val system = (app.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+            if (system) continue
+            val version = try {
+                pm.getPackageInfo(app.packageName, 0).versionName ?: ""
+            } catch (e: Exception) {
+                ""
+            }
+            arr.put(
+                JSONObject()
+                    .put("name", pm.getApplicationLabel(app).toString())
+                    .put("package", app.packageName)
+                    .put("version", version)
+                    .put("enabled", app.enabled)
+                    .put("self", app.packageName == context.packageName)
+            )
+        }
+        return JSONObject().put("ok", true).put("apps", arr).toString()
     }
 
     /** Đọc body JSON của các lệnh danh sách phát rồi giao cho [action]. */
