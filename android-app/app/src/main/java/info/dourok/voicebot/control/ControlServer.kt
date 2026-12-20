@@ -255,6 +255,8 @@ class ControlServer @Inject constructor(
             "/api/media/state" -> json(buildMediaState())
             // Danh sách phát cá nhân lưu trên loa (media/Playlists.kt).
             "/api/apps" -> json(buildApps())
+            "/api/bluetooth" -> json(handleBluetooth(param(session, "on")))
+            "/api/ringtone/download" -> json(handleRingtoneDownload(param(session, "url"), param(session, "name")))
             "/api/playlists" -> json(info.dourok.voicebot.media.Playlists.stateJson(context.filesDir))
             "/api/playlists/create" -> json(if (sameOrigin(session)) handlePlaylist(session) { b ->
                 info.dourok.voicebot.media.Playlists.create(context.filesDir, b.optString("name", ""))
@@ -1175,6 +1177,37 @@ class ControlServer @Inject constructor(
         val items = root.optJSONArray("items")
             ?: return """{"ok":false,"error":"items must be a JSON array"}"""
         return playItems(items, root.optInt("start_index", 0))
+    }
+
+    private fun handleBluetooth(on: String?): String {
+        return try {
+            val adapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
+                ?: return "{\"ok\":false,\"error\":\"Loa không có Bluetooth\"}"
+            if (on == "1") adapter.enable() else if (on == "0") adapter.disable()
+            "{\"ok\":true,\"enabled\":" + adapter.isEnabled + "}"
+        } catch (e: Exception) {
+            "{\"ok\":false,\"error\":" + org.json.JSONObject.quote(e.message ?: "Bluetooth lỗi") + "}"
+        }
+    }
+
+    /** Tải một file nhạc trực tiếp (MP3) về làm nhạc chuông báo thức. */
+    private fun handleRingtoneDownload(url: String?, name: String?): String {
+        val u = url?.trim().orEmpty()
+        if (!u.startsWith("http")) return "{\"ok\":false,\"error\":\"Cần link nhạc trực tiếp\"}"
+        return try {
+            val dir = java.io.File(context.filesDir, info.dourok.voicebot.alarm.AlarmBook.SOUND_DIR)
+            dir.mkdirs()
+            val safe = (name ?: "nhac-chuong").lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+                .ifBlank { "nhac-chuong" } + ".mp3"
+            val out = java.io.File(dir, safe)
+            java.net.URL(u).openStream().use { input ->
+                out.outputStream().use { input.copyTo(it, 64 * 1024) }
+            }
+            if (out.length() < 1024) { out.delete(); return "{\"ok\":false,\"error\":\"File tải về quá nhỏ\"}" }
+            "{\"ok\":true,\"sound\":" + org.json.JSONObject.quote(safe) + ",\"size\":" + out.length() + "}"
+        } catch (e: Exception) {
+            "{\"ok\":false,\"error\":" + org.json.JSONObject.quote(e.message ?: "Tải chưa được") + "}"
+        }
     }
 
     /** App bên thứ ba đã cài trên loa, để chủ loa xem app nào thừa trước khi xoá/tắt. */

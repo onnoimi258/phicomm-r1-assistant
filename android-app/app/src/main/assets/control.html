@@ -180,6 +180,20 @@ label.lbl{font-size:13px;color:var(--muted);display:block;margin:12px 0 6px}
 <div class="rowflex"><input type="text" id="musicUrl" placeholder="Ví dụ http://192.168.1.10:8765">
 <button class="btn" onclick="saveMusic()">Lưu</button></div>
 <small class="note">Tìm nhạc YouTube cần máy chủ nhạc chạy trên máy tính ở nhà (thư mục may-chu-nhac trong bộ file của bạn). Chưa có địa chỉ này thì tab Nhạc chỉ nghe được radio.</small></div>
+<div class="card"><h2>💡 Đèn LED</h2>
+<label class="lbl">Đèn chính (RGB) khi chờ</label><select id="ledMain" onchange="setKey('led_idle',this.value)"></select>
+<label class="lbl">Đèn viền (Edge) khi nghe / nói / nhạc</label>
+<select id="ledEdge" onchange="setKey('led_listening',this.value);setKey('led_speaking',this.value);setKey('led_music',this.value)"></select>
+<small class="note">Loa có hai vùng đèn: đèn chính và đèn viền. Chọn màu cho từng vùng ở trên.</small></div>
+<div class="card"><h2>🔵 Bluetooth</h2>
+<div class="item"><div class="grow"><div class="t">Bluetooth của loa</div><div class="s" id="btState">Bật để điện thoại phát nhạc qua loa</div></div>
+<label class="switch"><input type="checkbox" id="btOn" onchange="setBt(this.checked)"><span></span></label></div></div>
+<div class="card"><h2>🔔 Nhạc chuông báo thức</h2>
+<label class="lbl">Link nhạc trực tiếp (MP3) để tải về loa làm chuông</label>
+<div class="rowflex"><input type="text" id="ringUrl" placeholder="Dán link MP3 trực tiếp">
+<button class="btn" onclick="dlRingtone()">Tải về</button></div>
+<div class="s" id="ringMsg" style="color:var(--muted);font-size:13px;margin-top:8px"></div>
+<small class="note">Tải xong, chuông mới dùng cho báo thức tạo tiếp theo trong tab Báo thức.</small></div>
 <div class="card"><h2>📶 Wi-Fi</h2><div id="wifiInfo" class="stat">Đang kiểm tra…</div>
 <div style="margin-top:12px"><button class="btn ghost" onclick="loadWifi()">Quét mạng quanh loa</button></div>
 <div id="wifiList"></div></div>
@@ -228,7 +242,7 @@ function tick(){const d=new Date();$('clock').textContent=d.toLocaleTimeString('
  $('date').textContent=d.toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}
 tick();setInterval(tick,10000);
 const LED=[['off','Tắt'],['breath','Thở nhẹ'],['rainbow','Cầu vồng'],['blue','Xanh dương'],['green','Xanh lá'],['purple','Tím'],['warm','Vàng ấm'],['music','Theo nhạc']];
-['ledIdle','ledListening','ledSpeaking','ledMusic'].forEach(id=>{$(id).innerHTML=LED.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')});
+['ledIdle','ledListening','ledSpeaking','ledMusic','ledMain','ledEdge'].forEach(id=>{$(id).innerHTML=LED.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')});
 async function loadState(){try{const s=await api('/api/state');demo=false;
  $('dot').classList.add('on');$('conn').textContent='Loa đang sẵn sàng';
  if(s.volume!=null){$('vol').value=s.volume;$('volVal').textContent=s.volume}
@@ -245,7 +259,7 @@ async function loadState(){try{const s=await api('/api/state');demo=false;
  else $('musicState').textContent='Chưa có máy chủ nhạc nên chưa tìm được nhạc YouTube.';
  const am=s.llm_provider?(s.llm_provider==='claude'?'claude':'free'):'xiaozhi';
  document.querySelectorAll('input[name=amode]').forEach(r=>r.checked=r.value===am);setMode(am);
- if(s.led_idle)$('ledIdle').value=s.led_idle;if(s.led_listening)$('ledListening').value=s.led_listening;
+ if(s.led_idle){$('ledIdle').value=s.led_idle;$('ledMain').value=s.led_idle} if(s.led_listening)$('ledEdge').value=s.led_listening;if(s.led_listening)$('ledListening').value=s.led_listening;
  if(s.led_speaking)$('ledSpeaking').value=s.led_speaking;if(s.led_music)$('ledMusic').value=s.led_music;
 }catch(e){demo=true;$('conn').textContent='Bản xem thử giao diện (chưa nối loa)';$('volVal').textContent=$('vol').value}}
 async function setVol(v){$('volVal').textContent=v;if(!demo)try{await api('/api/set?key=volume&value='+v)}catch(e){}}
@@ -296,6 +310,12 @@ async function addAlarm(){const time=$('alTime').value,label=$('alLabel').value.
  $('alLabel').value='';await saveAlarms();toast('Đã lưu lịch '+time+' — '+label)}
 async function testAlarm(){if(demo)return toast('Xem thử: loa reo thử');try{await api('/api/alarm/test?sound=default')}catch(e){}}
 async function stopAlarm(){if(!demo)try{await post('/api/alarm/stop')}catch(e){}$('ringBanner').classList.remove('show');toast('Đã tắt nhắc việc')}
+let chatSeen=0;
+async function pollChat(){if(demo)return;try{const s=await api('/api/state');const list=s.chat||[];
+ if(list.length!==chatSeen){chatSeen=list.length;
+  $('chat').innerHTML=list.length?list.map(m=>`<div class="msg ${m.sender==='user'?'me':''}">${esc(m.text||'')}</div>`).join(''):'<div class="msg">Chào bạn, gõ câu hỏi ở dưới, loa sẽ trả lời bằng giọng nói.</div>';
+  $('chat').scrollTop=$('chat').scrollHeight}}catch(e){}}
+setInterval(pollChat,3000);
 function sendChat(){const t=$('chatIn').value.trim();if(!t)return;$('chatIn').value='';
  $('chat').insertAdjacentHTML('beforeend',`<div class="msg me">${esc(t)}</div>`);
  $('chat').scrollTop=$('chat').scrollHeight;say(t);
@@ -305,7 +325,7 @@ async function loadWifi(){if(demo){$('wifiInfo').innerHTML='Đang nối: <b>Wi-F
 let updTimer=null;
 function showUpd(u){if(!u)return;
  if(u.current_name)$('verName').textContent='R1 của LỰC V'+u.current_name;
- $('verNew').textContent=u.available?('Đã có bản mới: R1 của LỰC V'+u.latest_name):'Đang là bản mới nhất';
+ $('verNew').textContent=u.available?('Có phiên bản mới: R1 của LỰC V'+u.latest_name+' — bấm Cài bản mới để cập nhật'):'Đang là bản mới nhất';
  const busy=u.busy||['checking','downloading','installing'].includes(u.state);
  $('updBarWrap').style.display=busy?'block':'none';
  const pct=Math.max(0,Math.min(100,Math.round(u.progress||0)));
@@ -378,6 +398,12 @@ async function testLlm(){if(demo)return toast('Xem thử');const pr=$('llmProvid
  try{const q='base_url='+encodeURIComponent(LLM_BASE[pr]||'')+'&api_key='+encodeURIComponent($('llmKey').value.trim())+'&model='+encodeURIComponent($('llmModel').value.trim());
   const r=await api('/api/llm/test?'+q);$('llmMsg').textContent=r.ok?'Khóa dùng được ✓':('Chưa được: '+(r.error||'kiểm tra lại khóa/model'))}
  catch(e){$('llmMsg').textContent='Kiểm tra chưa được, xem lại mạng'}}
+async function setBt(on){if(demo)return;try{const r=await api('/api/bluetooth?on='+(on?1:0));
+ $('btState').textContent=r.ok?(r.enabled?'Bluetooth đang bật':'Bluetooth đang tắt'):(r.error||'Chưa đổi được')}catch(e){$('btState').textContent='Chưa đổi được Bluetooth'}}
+async function dlRingtone(){const u=$('ringUrl').value.trim();if(!u)return;
+ $('ringMsg').textContent='Đang tải nhạc chuông về loa…';
+ try{const r=await api('/api/ringtone/download?url='+encodeURIComponent(u));
+  $('ringMsg').textContent=r.ok?('Đã tải chuông: '+r.sound):(r.error||'Tải chưa được')}catch(e){$('ringMsg').textContent='Tải chưa được, kiểm tra link'}}
 async function saveMac(){await setKey('mac_mode',$('macMode').value);toast('Đã lưu MAC, khởi động lại app để áp dụng')}
 async function saveWake(){if(demo)return toast('Xem thử: đã chọn câu gọi loa');
  try{await post('/api/setup/wake?engine='+$('wakeEngine').value);toast('Đã lưu câu gọi, khởi động lại app để áp dụng')}catch(e){toast('Lưu chưa được')}}
