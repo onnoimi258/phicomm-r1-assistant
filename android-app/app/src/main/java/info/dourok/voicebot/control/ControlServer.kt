@@ -1740,7 +1740,7 @@ class ControlServer @Inject constructor(
         private const val TAG = "ControlServer"
         private const val FOREIGN_ORIGIN = """{"ok":false,"error":"Yêu cầu đến từ một trang web khác nên bị từ chối."}"""
         private const val PYTUBE_PORT = 114   // services/pytube_api.py binds this
-        const val PORT = 8088
+        const val PORT = 8099
         /** Address announcement (see watchAddress): first look after start-up, then how often. */
         private const val ADDRESS_FIRST_LOOK_MS = 30_000L
         private const val ADDRESS_LOOK_MS = 10_000L
