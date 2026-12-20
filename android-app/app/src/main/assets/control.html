@@ -140,6 +140,42 @@ label.lbl{font-size:13px;color:var(--muted);display:block;margin:12px 0 6px}
 </section>
 
 <section class="tab" id="tab-settings">
+<div class="card"><h2>🤖 Chế độ trợ lý</h2>
+<label class="item" style="cursor:pointer"><input type="radio" name="amode" value="xiaozhi" onchange="setMode('xiaozhi')">
+<span class="grow"><span class="t">Xiaozhi · miễn phí</span><div class="s">Không cần khóa API. Loa đọc mã 6 số, vào xiaozhi.me thêm thiết bị và nhập mã.</div></span></label>
+<div id="xzBox">
+<div class="stat" style="margin-top:8px">Mã kích hoạt của loa<b id="actCode" style="font-size:26px;letter-spacing:4px">------</b></div>
+<div class="s" id="actMsg" style="color:var(--muted);font-size:13px"></div>
+<label class="lbl">Máy chủ Xiaozhi (địa chỉ OTA)</label>
+<div class="rowflex"><input type="text" id="otaUrl" value="https://api.tenclass.net/xiaozhi/ota/">
+<button class="btn ghost" onclick="saveOta()">Lưu</button></div>
+<small class="note">Chưa kích hoạt thì loa chưa nói chuyện được. Kích hoạt xong bấm Gọi trợ lý ở tab Tổng quan để thử.</small></div>
+<label class="item" style="cursor:pointer"><input type="radio" name="amode" value="free" onchange="setMode('free')">
+<span class="grow"><span class="t">AI miễn phí khác · Groq / Gemini / OpenRouter</span><div class="s">Cần khóa API miễn phí của hãng đó.</div></span></label>
+<label class="item" style="cursor:pointer"><input type="radio" name="amode" value="claude" onchange="setMode('claude')">
+<span class="grow"><span class="t">Claude · trả phí</span><div class="s">Trả lời tiếng Việt tốt, cần khóa API Anthropic.</div></span></label>
+<div id="llmBox" style="display:none">
+<label class="lbl">Hãng AI</label><select id="llmProvider">
+<option value="groq">Groq (miễn phí)</option><option value="gemini">Google Gemini (miễn phí)</option>
+<option value="openrouter">OpenRouter (miễn phí)</option><option value="deepseek">DeepSeek</option>
+<option value="openai">OpenAI</option><option value="claude">Claude (Anthropic)</option></select>
+<label class="lbl">Khóa API</label><input type="text" id="llmKey" placeholder="Dán khóa API vào đây">
+<label class="lbl">Model</label><input type="text" id="llmModel" placeholder="Để trống dùng model mặc định của hãng">
+<div class="rowflex" style="margin-top:12px"><button class="btn" onclick="saveLlm()">Lưu trợ lý AI</button>
+<button class="btn ghost" onclick="testLlm()">Kiểm tra khóa</button></div>
+<div class="s" id="llmMsg" style="color:var(--muted);font-size:13px;margin-top:8px"></div></div></div>
+<div class="card"><h2>👂 Từ đánh thức</h2>
+<label class="lbl">Câu gọi loa</label><select id="wakeEngine" onchange="saveWake()">
+<option value="nabu">OK Nabu</option><option value="mai_oi">Mai ơi</option></select>
+<label class="lbl">Độ nhạy nghe từ đánh thức</label>
+<input type="range" id="wakeSens" min="0" max="100" value="50" onchange="setKey('wake_sensitivity',this.value)">
+<small class="note">Đổi câu gọi xong nên khởi động lại app ở mục Loa bên dưới. Loa nghe nhầm nhiều thì giảm độ nhạy, gọi khó nghe thì tăng.</small></div>
+<div class="card"><h2>🎶 Máy chủ nhạc (YouTube)</h2>
+<div class="stat" id="musicState">Đang kiểm tra…</div>
+<label class="lbl">Địa chỉ máy chủ nhạc</label>
+<div class="rowflex"><input type="text" id="musicUrl" placeholder="Ví dụ http://192.168.1.10:8765">
+<button class="btn" onclick="saveMusic()">Lưu</button></div>
+<small class="note">Tìm nhạc YouTube cần máy chủ nhạc chạy trên máy tính ở nhà (thư mục may-chu-nhac trong bộ file của bạn). Chưa có địa chỉ này thì tab Nhạc chỉ nghe được radio.</small></div>
 <div class="card"><h2>📶 Wi-Fi</h2><div id="wifiInfo" class="stat">Đang kiểm tra…</div>
 <div style="margin-top:12px"><button class="btn ghost" onclick="loadWifi()">Quét mạng quanh loa</button></div>
 <div id="wifiList"></div></div>
@@ -192,6 +228,17 @@ const LED=[['off','Tắt'],['breath','Thở nhẹ'],['rainbow','Cầu vồng'],[
 async function loadState(){try{const s=await api('/api/state');demo=false;
  $('dot').classList.add('on');$('conn').textContent='Loa đang sẵn sàng';
  if(s.volume!=null){$('vol').value=s.volume;$('volVal').textContent=s.volume}
+ if(s.activation_code){$('actCode').textContent=s.activation_code;$('actMsg').textContent='Vào xiaozhi.me, thêm thiết bị, nhập mã này để kích hoạt loa.'}
+ else{$('actCode').textContent='Đã kích hoạt ✓';$('actMsg').textContent='Loa đã nối Xiaozhi.'}
+ if(s.ota_url)$('otaUrl').value=s.ota_url;
+ if(s.wake_engine)$('wakeEngine').value=s.wake_engine;
+ if(s.wake_sensitivity!=null)$('wakeSens').value=s.wake_sensitivity;
+ if(s.llm_provider)$('llmProvider').value=s.llm_provider;
+ if(s.llm_model)$('llmModel').value=s.llm_model;
+ if(s.music_url){$('musicUrl').value=s.music_url;$('musicState').innerHTML='Đã có máy chủ nhạc: <b>'+esc(s.music_url)+'</b>'}
+ else $('musicState').textContent='Chưa có máy chủ nhạc nên chưa tìm được nhạc YouTube.';
+ const am=s.llm_provider?(s.llm_provider==='claude'?'claude':'free'):'xiaozhi';
+ document.querySelectorAll('input[name=amode]').forEach(r=>r.checked=r.value===am);setMode(am);
  if(s.led_idle)$('ledIdle').value=s.led_idle;if(s.led_listening)$('ledListening').value=s.led_listening;
  if(s.led_speaking)$('ledSpeaking').value=s.led_speaking;if(s.led_music)$('ledMusic').value=s.led_music;
 }catch(e){demo=true;$('conn').textContent='Bản xem thử giao diện (chưa nối loa)';$('volVal').textContent=$('vol').value}}
@@ -294,6 +341,26 @@ async function addToPlaylist(i){const track=window._items&&window._items[i];if(!
   if(r.ok===false)return toast(r.error||'Thêm chưa được');
   playlists=r.playlists||playlists;renderPlaylists();
   toast(r.duplicate?'Bài này đã có trong danh sách':'Đã thêm vào '+p.name)}catch(e){toast('Thêm chưa được')}}
+
+const LLM_BASE={groq:'https://api.groq.com/openai/v1',gemini:'https://generativelanguage.googleapis.com/v1beta/openai',openrouter:'https://openrouter.ai/api/v1',deepseek:'https://api.deepseek.com/v1',openai:'https://api.openai.com/v1',claude:'https://api.anthropic.com/v1'};
+function setMode(m){$('xzBox').style.display=m==='xiaozhi'?'block':'none';$('llmBox').style.display=m==='xiaozhi'?'none':'block';
+ if(m==='claude')$('llmProvider').value='claude';
+ if(m==='free'&&$('llmProvider').value==='claude')$('llmProvider').value='groq';
+ if(!demo)setKey('voice_server','xiaozhi')}
+async function saveOta(){await setKey('ota_url',$('otaUrl').value.trim());toast('Đã lưu máy chủ Xiaozhi, khởi động lại app để loa nối lại')}
+async function saveLlm(){const pr=$('llmProvider').value;
+ await setKey('llm_provider',pr);await setKey('llm_base_url',LLM_BASE[pr]||'');
+ if($('llmKey').value.trim())await setKey('llm_api_key',$('llmKey').value.trim());
+ await setKey('llm_model',$('llmModel').value.trim());
+ $('llmMsg').textContent='Đã lưu. Bấm Kiểm tra khóa để chắc chắn dùng được.'}
+async function testLlm(){if(demo)return toast('Xem thử');const pr=$('llmProvider').value;
+ $('llmMsg').textContent='Đang kiểm tra…';
+ try{const q='base_url='+encodeURIComponent(LLM_BASE[pr]||'')+'&api_key='+encodeURIComponent($('llmKey').value.trim())+'&model='+encodeURIComponent($('llmModel').value.trim());
+  const r=await api('/api/llm/test?'+q);$('llmMsg').textContent=r.ok?'Khóa dùng được ✓':('Chưa được: '+(r.error||'kiểm tra lại khóa/model'))}
+ catch(e){$('llmMsg').textContent='Kiểm tra chưa được, xem lại mạng'}}
+async function saveWake(){if(demo)return toast('Xem thử: đã chọn câu gọi loa');
+ try{await post('/api/setup/wake?engine='+$('wakeEngine').value);toast('Đã lưu câu gọi, khởi động lại app để áp dụng')}catch(e){toast('Lưu chưa được')}}
+async function saveMusic(){await setKey('music_url',$('musicUrl').value.trim());toast('Đã lưu máy chủ nhạc, qua tab Nhạc tìm bài thử nhé');loadState()}
 loadState();loadAlarms();setInterval(()=>{loadState();loadAlarms()},15000);
 </script>
 </body>
