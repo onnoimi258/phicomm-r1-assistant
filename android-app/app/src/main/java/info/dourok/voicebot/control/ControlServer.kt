@@ -253,6 +253,28 @@ class ControlServer @Inject constructor(
                 json("""{"ok":true}""")
             }
             "/api/media/state" -> json(buildMediaState())
+            // Danh sách phát cá nhân lưu trên loa (media/Playlists.kt).
+            "/api/playlists" -> json(info.dourok.voicebot.media.Playlists.stateJson(context.filesDir))
+            "/api/playlists/create" -> json(if (sameOrigin(session)) handlePlaylist(session) { b ->
+                info.dourok.voicebot.media.Playlists.create(context.filesDir, b.optString("name", ""))
+            } else FOREIGN_ORIGIN)
+            "/api/playlists/delete" -> json(if (sameOrigin(session)) handlePlaylist(session) { b ->
+                info.dourok.voicebot.media.Playlists.delete(context.filesDir, b.optString("id", ""))
+            } else FOREIGN_ORIGIN)
+            "/api/playlists/rename" -> json(if (sameOrigin(session)) handlePlaylist(session) { b ->
+                info.dourok.voicebot.media.Playlists.rename(
+                    context.filesDir, b.optString("id", ""), b.optString("name", ""))
+            } else FOREIGN_ORIGIN)
+            "/api/playlists/add-track" -> json(if (sameOrigin(session)) handlePlaylist(session) { b ->
+                info.dourok.voicebot.media.Playlists.addTrack(
+                    context.filesDir, b.optString("id", ""),
+                    b.optJSONObject("track") ?: JSONObject())
+            } else FOREIGN_ORIGIN)
+            "/api/playlists/remove-track" -> json(if (sameOrigin(session)) handlePlaylist(session) { b ->
+                info.dourok.voicebot.media.Playlists.removeTrack(
+                    context.filesDir, b.optString("id", ""), b.optInt("index", -1))
+            } else FOREIGN_ORIGIN)
+            "/api/playlists/play" -> json(if (sameOrigin(session)) handlePlaylistPlay(session) else FOREIGN_ORIGIN)
             // The player's spectrum bars. Polled several times a second while a song plays and
             // the Media tab is open, so it is its own tiny reply rather than part of the state.
             "/api/media/spectrum" -> json(if (localMusic()) LocalMusicPlayer.spectrumJson() else """{"ok":false}""")
@@ -1149,6 +1171,38 @@ class ControlServer @Inject constructor(
         }
         val items = root.optJSONArray("items")
             ?: return """{"ok":false,"error":"items must be a JSON array"}"""
+        return playItems(items, root.optInt("start_index", 0))
+    }
+
+    /** Đọc body JSON của các lệnh danh sách phát rồi giao cho [action]. */
+    private fun handlePlaylist(session: IHTTPSession, action: (JSONObject) -> String): String {
+        val root = try {
+            JSONObject(bodyOf(session))
+        } catch (e: Exception) {
+            return """{"ok":false,"error":"body must be JSON"}"""
+        }
+        return action(root)
+    }
+
+    /** Phát cả danh sách đã lưu; shuffle=true thì xáo trộn thứ tự trước khi phát. */
+    private fun handlePlaylistPlay(session: IHTTPSession): String {
+        val root = try {
+            JSONObject(bodyOf(session))
+        } catch (e: Exception) {
+            return """{"ok":false,"error":"body must be JSON"}"""
+        }
+        val tracks = info.dourok.voicebot.media.Playlists
+            .tracksOf(context.filesDir, root.optString("id", ""))
+            ?: return """{"ok":false,"error":"Không thấy danh sách này"}"""
+        if (tracks.length() == 0) return """{"ok":false,"error":"Danh sách đang trống"}"""
+        val items = JSONArray()
+        val order = (0 until tracks.length()).toMutableList()
+        if (root.optBoolean("shuffle", false)) order.shuffle()
+        order.forEach { items.put(tracks.optJSONObject(it)) }
+        return playItems(items, root.optInt("start_index", 0))
+    }
+
+    private fun playItems(items: JSONArray, startIndex: Int): String {
         if (items.length() == 0) return """{"ok":false,"error":"empty items"}"""
         // A podcast list always plays here: its episodes come through this device's own relay.
         val first = items.optJSONObject(0)?.optString("video_id", "").orEmpty()
@@ -1159,7 +1213,7 @@ class ControlServer @Inject constructor(
                 podcastTrack(it)?.let { t -> tracks.add(t) }
             }
             if (tracks.isEmpty()) return """{"ok":false,"error":"Danh sách tập đã cũ, mở lại podcast."}"""
-            LocalMusicPlayer.play(tracks, root.optInt("start_index", 0).coerceIn(0, tracks.size - 1))
+            LocalMusicPlayer.play(tracks, startIndex.coerceIn(0, tracks.size - 1))
             return """{"ok":true}"""
         }
         if (localMusic()) {
@@ -1198,11 +1252,11 @@ class ControlServer @Inject constructor(
                 )
             }
             if (tracks.isEmpty()) return """{"ok":false,"error":"no playable items"}"""
-            LocalMusicPlayer.play(tracks, root.optInt("start_index", 0))
+            LocalMusicPlayer.play(tracks, startIndex)
             return """{"ok":true}"""
         }
         MediaCommands.flow.tryEmit(
-            MediaCommands.Command.Play(items.toString(), root.optInt("start_index", 0))
+            MediaCommands.Command.Play(items.toString(), startIndex)
         )
         return """{"ok":true}"""
     }
