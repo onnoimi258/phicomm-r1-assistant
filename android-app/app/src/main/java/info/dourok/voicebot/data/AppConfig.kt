@@ -117,7 +117,7 @@ object AppConfig {
      */
     const val LED_IDLE = "504"
     const val LED_LISTENING = "501"
-    const val LED_SPEAKING = "204"
+    const val LED_SPEAKING = "501"
     const val LED_MUSIC = "309"
     /**
      * Target gain for the platform's LoudnessEnhancer, in millibels. It is the one effect registered

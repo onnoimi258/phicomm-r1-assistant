@@ -129,14 +129,13 @@ label.lbl{font-size:13px;color:var(--muted);display:block;margin:12px 0 6px}
 <label class="lbl">Lặp lại</label><select id="alRepeat"><option value="daily">Hằng ngày</option><option value="once">Một lần</option></select>
 <div style="margin-top:14px"><button class="btn" onclick="addAlarm()">Lưu lịch</button>
 <button class="btn ghost" onclick="testAlarm()">Nghe thử</button></div></div>
-</section>
-
 <div class="card"><h2>🔔 Nhạc chuông báo thức</h2>
 <label class="lbl">Link nhạc trực tiếp (MP3) để tải về loa làm chuông</label>
 <div class="rowflex"><input type="text" id="ringUrl" placeholder="Dán link MP3 trực tiếp">
 <button class="btn" onclick="dlRingtone()">Tải về</button></div>
 <div class="s" id="ringMsg" style="color:var(--muted);font-size:13px;margin-top:8px"></div>
 <small class="note">Tải xong, chuông mới dùng cho báo thức tạo tiếp theo trong tab Báo thức.</small></div>
+</section>
 <section class="tab" id="tab-chat">
 <div class="card"><h2>💬 Chat với trợ lý</h2><div class="chatbox" id="chat">
 <div class="msg bot">Chào bạn, gõ câu hỏi ở dưới, loa sẽ trả lời bằng giọng nói. Ví dụ: “7 giờ 30 sáng hằng ngày nhắc uống thuốc”.</div>
@@ -192,11 +191,28 @@ label.lbl{font-size:13px;color:var(--muted);display:block;margin:12px 0 6px}
 <div class="card"><h2>📶 Wi-Fi</h2><div id="wifiInfo" class="stat">Đang kiểm tra…</div>
 <div style="margin-top:12px"><button class="btn ghost" onclick="loadWifi()">Quét mạng quanh loa</button></div>
 <div id="wifiList"></div></div>
-<div class="card"><h2>💡 Đèn LED (đèn chính + đèn viền)</h2>
-<label class="lbl">Khi loa chờ</label><select id="ledIdle" onchange="setKey('led_idle',this.value)"></select>
-<label class="lbl">Khi đang nghe</label><select id="ledListening" onchange="setKey('led_listening',this.value)"></select>
-<label class="lbl">Khi đang nói</label><select id="ledSpeaking" onchange="setKey('led_speaking',this.value)"></select>
-<label class="lbl">Khi phát nhạc</label><select id="ledMusic" onchange="setKey('led_music',this.value)"></select></div>
+<div class="card"><h2>💡 Lighting Control — Đèn LED</h2>
+<div class="rowflex"><button class="btn" id="ledZoneMain" onclick="ledZone('main')">Đèn Chính (RGB)</button>
+<button class="btn ghost" id="ledZoneEdge" onclick="ledZone('edge')">Đèn Viền (Edge)</button></div>
+<label class="lbl">Trạng thái đèn</label>
+<label class="switch"><input type="checkbox" id="ledOn" checked onchange="ledPower(this.checked)"><span></span></label>
+<label class="lbl">Cường độ sáng <span id="ledBrightVal">100</span></label>
+<input type="range" id="ledBright" min="0" max="100" value="100" oninput="$('ledBrightVal').textContent=this.value">
+<label class="lbl">Tốc độ <span id="ledSpeedVal">4</span></label>
+<input type="range" id="ledSpeed" min="1" max="10" value="4" oninput="$('ledSpeedVal').textContent=this.value">
+<label class="lbl">Chế độ tích hợp (Firmware)</label>
+<div class="rowflex" style="flex-wrap:wrap">
+<button class="btn ghost" onclick="ledMode('504')">Mặc Định</button>
+<button class="btn ghost" onclick="ledMode('202')">Hơi thở</button>
+<button class="btn ghost" onclick="ledMode('501')">Đơn sắc xanh lá</button>
+<button class="btn ghost" onclick="ledMode('502')">Đơn sắc xanh dương</button>
+<button class="btn ghost" onclick="ledMode('500')">Nháy đỏ</button>
+<button class="btn ghost" onclick="ledMode('505')">Tắt hết</button></div>
+<label class="lbl">Khi loa chờ</label><select id="ledIdle" onchange="setKey('led_idle',this.value);previewLed('idle')"></select>
+<label class="lbl">Khi đang nghe</label><select id="ledListening" onchange="setKey('led_listening',this.value);previewLed('listening')"></select>
+<label class="lbl">Khi đang nói (mặc định xanh lá)</label><select id="ledSpeaking" onchange="setKey('led_speaking',this.value);previewLed('speaking')"></select>
+<label class="lbl">Khi phát nhạc</label><select id="ledMusic" onchange="setKey('led_music',this.value);previewLed('music')"></select>
+<small class="note">Đổi màu là đèn thử ngay. Khi loa nói, đèn xanh lá để bạn biết loa đang nói.</small></div>
 <div class="card"><h2>🔄 Cập nhật phần mềm</h2>
 <div style="text-align:center;padding:6px 0 2px"><div style="font-size:13px;color:var(--muted)">Phiên bản hiện tại</div>
 <div id="verName" style="font-size:24px;font-weight:800">R1 của LỰC</div>
@@ -242,7 +258,7 @@ $('themeBtn').onclick=()=>{document.body.classList.toggle('dark');$('themeBtn').
 function tick(){const d=new Date();$('clock').textContent=d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
  $('date').textContent=d.toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}
 tick();setInterval(tick,10000);
-const LED=[['off','Tắt'],['breath','Thở nhẹ'],['rainbow','Cầu vồng'],['blue','Xanh dương'],['green','Xanh lá'],['purple','Tím'],['warm','Vàng ấm'],['music','Theo nhạc']];
+const LED=[['505','Tắt'],['202','Trắng thở nhẹ'],['500','Đỏ'],['501','Xanh lá'],['502','Xanh dương'],['252','Cam'],['253','Tím'],['255','Xanh ngọc'],['504','Mặc định loa']];
 ['ledIdle','ledListening','ledSpeaking','ledMusic'].forEach(id=>{$(id).innerHTML=LED.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')});
 async function loadState(){try{const s=await api('/api/state');demo=false;
  if(s.app_version){$('brandVer').textContent='R1 của LỰC V'+s.app_version;const vn=$('verName');if(vn)vn.textContent='R1 của LỰC V'+s.app_version}
@@ -263,7 +279,7 @@ async function loadState(){try{const s=await api('/api/state');demo=false;
  document.querySelectorAll('input[name=amode]').forEach(r=>r.checked=r.value===am);setMode(am);
  if(s.led_idle)$('ledIdle').value=s.led_idle;if(s.led_listening)$('ledListening').value=s.led_listening;
  if(s.led_speaking)$('ledSpeaking').value=s.led_speaking;
- if(!localStorage.getItem('ledGreenFixed')){localStorage.setItem('ledGreenFixed','1');setKey('led_speaking','green');$('ledSpeaking').value='green'}if(s.led_music)$('ledMusic').value=s.led_music;
+ if(!localStorage.getItem('ledGreenFixed')){localStorage.setItem('ledGreenFixed','1');setKey('led_speaking','501');$('ledSpeaking').value='501'}if(s.led_music)$('ledMusic').value=s.led_music;
 }catch(e){demo=true;$('conn').textContent='Bản xem thử giao diện (chưa nối loa)';$('volVal').textContent=$('vol').value}}
 async function setVol(v){$('volVal').textContent=v;if(!demo)try{await api('/api/set?key=volume&value='+v)}catch(e){}}
 async function setKey(k,v){if(demo)return toast('Xem thử: đã chọn '+v);try{await api('/api/set?key='+k+'&value='+encodeURIComponent(v));toast('Đã lưu')}catch(e){toast('Loa chưa nhận được, thử lại sau')}}
@@ -401,6 +417,10 @@ async function testLlm(){if(demo)return toast('Xem thử');const pr=$('llmProvid
  try{const q='base_url='+encodeURIComponent(LLM_BASE[pr]||'')+'&api_key='+encodeURIComponent($('llmKey').value.trim())+'&model='+encodeURIComponent($('llmModel').value.trim());
   const r=await api('/api/llm/test?'+q);$('llmMsg').textContent=r.ok?'Khóa dùng được ✓':('Chưa được: '+(r.error||'kiểm tra lại khóa/model'))}
  catch(e){$('llmMsg').textContent='Kiểm tra chưa được, xem lại mạng'}}
+function ledZone(z){$('ledZoneMain').className='btn'+(z==='main'?'':' ghost');$('ledZoneEdge').className='btn'+(z==='edge'?'':' ghost');toast(z==='main'?'Đang chỉnh đèn chính RGB':'Đang chỉnh đèn viền Edge')}
+async function ledMode(code){await setKey('led_idle',code);$('ledIdle').value=code;previewLed('idle')}
+async function ledPower(on){if(!on){await setKey('led_idle','505');previewLed('idle')}else{await setKey('led_idle','504');previewLed('idle')}}
+async function previewLed(st){if(demo)return;try{await api('/api/led?state='+st)}catch(e){}}
 async function setBt(on){if(demo)return;try{const r=await api('/api/bluetooth?on='+(on?1:0));
  $('btState').textContent=r.ok?(r.enabled?'Bluetooth đang bật':'Bluetooth đang tắt'):(r.error||'Chưa đổi được')}catch(e){$('btState').textContent='Chưa đổi được Bluetooth'}}
 async function dlRingtone(){const u=$('ringUrl').value.trim();if(!u)return;
