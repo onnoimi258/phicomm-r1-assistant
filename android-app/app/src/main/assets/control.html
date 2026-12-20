@@ -71,7 +71,7 @@ label.lbl{font-size:13px;color:var(--muted);display:block;margin:12px 0 6px}
 <body>
 <header><div class="row">
 <div class="logo">🔊</div>
-<div><h1>R1 của Lực</h1><p><span class="dot" id="dot"></span><span id="conn">Đang kết nối loa…</span></p></div>
+<div><h1 id="brandVer">R1 của LỰC</h1><p><span class="dot" id="dot"></span><span id="conn">Đang kết nối loa…</span></p></div>
 <button class="iconbtn" id="themeBtn" title="Sáng / tối">🌙</button>
 </div></header>
 
@@ -131,6 +131,12 @@ label.lbl{font-size:13px;color:var(--muted);display:block;margin:12px 0 6px}
 <button class="btn ghost" onclick="testAlarm()">Nghe thử</button></div></div>
 </section>
 
+<div class="card"><h2>🔔 Nhạc chuông báo thức</h2>
+<label class="lbl">Link nhạc trực tiếp (MP3) để tải về loa làm chuông</label>
+<div class="rowflex"><input type="text" id="ringUrl" placeholder="Dán link MP3 trực tiếp">
+<button class="btn" onclick="dlRingtone()">Tải về</button></div>
+<div class="s" id="ringMsg" style="color:var(--muted);font-size:13px;margin-top:8px"></div>
+<small class="note">Tải xong, chuông mới dùng cho báo thức tạo tiếp theo trong tab Báo thức.</small></div>
 <section class="tab" id="tab-chat">
 <div class="card"><h2>💬 Chat với trợ lý</h2><div class="chatbox" id="chat">
 <div class="msg bot">Chào bạn, gõ câu hỏi ở dưới, loa sẽ trả lời bằng giọng nói. Ví dụ: “7 giờ 30 sáng hằng ngày nhắc uống thuốc”.</div>
@@ -180,31 +186,26 @@ label.lbl{font-size:13px;color:var(--muted);display:block;margin:12px 0 6px}
 <div class="rowflex"><input type="text" id="musicUrl" placeholder="Ví dụ http://192.168.1.10:8765">
 <button class="btn" onclick="saveMusic()">Lưu</button></div>
 <small class="note">Tìm nhạc YouTube cần máy chủ nhạc chạy trên máy tính ở nhà (thư mục may-chu-nhac trong bộ file của bạn). Chưa có địa chỉ này thì tab Nhạc chỉ nghe được radio.</small></div>
-<div class="card"><h2>💡 Đèn LED</h2>
-<label class="lbl">Đèn chính (RGB) khi chờ</label><select id="ledMain" onchange="setKey('led_idle',this.value)"></select>
-<label class="lbl">Đèn viền (Edge) khi nghe / nói / nhạc</label>
-<select id="ledEdge" onchange="setKey('led_listening',this.value);setKey('led_speaking',this.value);setKey('led_music',this.value)"></select>
-<small class="note">Loa có hai vùng đèn: đèn chính và đèn viền. Chọn màu cho từng vùng ở trên.</small></div>
 <div class="card"><h2>🔵 Bluetooth</h2>
 <div class="item"><div class="grow"><div class="t">Bluetooth của loa</div><div class="s" id="btState">Bật để điện thoại phát nhạc qua loa</div></div>
 <label class="switch"><input type="checkbox" id="btOn" onchange="setBt(this.checked)"><span></span></label></div></div>
-<div class="card"><h2>🔔 Nhạc chuông báo thức</h2>
-<label class="lbl">Link nhạc trực tiếp (MP3) để tải về loa làm chuông</label>
-<div class="rowflex"><input type="text" id="ringUrl" placeholder="Dán link MP3 trực tiếp">
-<button class="btn" onclick="dlRingtone()">Tải về</button></div>
-<div class="s" id="ringMsg" style="color:var(--muted);font-size:13px;margin-top:8px"></div>
-<small class="note">Tải xong, chuông mới dùng cho báo thức tạo tiếp theo trong tab Báo thức.</small></div>
 <div class="card"><h2>📶 Wi-Fi</h2><div id="wifiInfo" class="stat">Đang kiểm tra…</div>
 <div style="margin-top:12px"><button class="btn ghost" onclick="loadWifi()">Quét mạng quanh loa</button></div>
 <div id="wifiList"></div></div>
-<div class="card"><h2>💡 Đèn viền</h2>
+<div class="card"><h2>💡 Đèn LED (đèn chính + đèn viền)</h2>
 <label class="lbl">Khi loa chờ</label><select id="ledIdle" onchange="setKey('led_idle',this.value)"></select>
 <label class="lbl">Khi đang nghe</label><select id="ledListening" onchange="setKey('led_listening',this.value)"></select>
 <label class="lbl">Khi đang nói</label><select id="ledSpeaking" onchange="setKey('led_speaking',this.value)"></select>
 <label class="lbl">Khi phát nhạc</label><select id="ledMusic" onchange="setKey('led_music',this.value)"></select></div>
-<div class="card"><h2>🔄 Cập nhật phần mềm</h2><div id="updInfo" class="stat">Chưa kiểm tra</div>
+<div class="card"><h2>🔄 Cập nhật phần mềm</h2>
+<div style="text-align:center;padding:6px 0 2px"><div style="font-size:13px;color:var(--muted)">Phiên bản hiện tại</div>
+<div id="verName" style="font-size:24px;font-weight:800">R1 của LỰC</div>
+<div id="verNew" style="font-size:14px;color:var(--muted)">Chưa kiểm tra bản mới</div></div>
+<div id="updBarWrap" style="display:none;margin-top:10px"><div style="height:14px;border-radius:8px;background:#e5e7eb;overflow:hidden">
+<div id="updBar" style="height:100%;width:0%;background:#4f46e5;border-radius:8px;transition:width .4s"></div></div>
+<div id="updPct" style="text-align:center;font-weight:700;margin-top:6px">0%</div></div>
 <div class="rowflex" style="margin-top:12px"><button class="btn ghost" onclick="checkUpdate()">Kiểm tra bản mới</button>
-<button class="btn" id="updBtn" onclick="installUpdate()" disabled>Cài bản mới</button></div>
+<button class="btn" id="updBtn" onclick="installUpdate()">Cài bản mới</button></div>
 <small class="note">Cập nhật qua mạng, không cần cài lại từ đầu, lịch nhắc và cài đặt được giữ nguyên.</small></div>
 <div class="card"><h2>📦 App đã cài trên loa</h2><div id="apps"><div class="stat">Bấm nút dưới để xem</div></div>
 <div style="margin-top:12px"><button class="btn ghost" onclick="loadApps()">Xem danh sách app</button></div>
@@ -242,8 +243,9 @@ function tick(){const d=new Date();$('clock').textContent=d.toLocaleTimeString('
  $('date').textContent=d.toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}
 tick();setInterval(tick,10000);
 const LED=[['off','Tắt'],['breath','Thở nhẹ'],['rainbow','Cầu vồng'],['blue','Xanh dương'],['green','Xanh lá'],['purple','Tím'],['warm','Vàng ấm'],['music','Theo nhạc']];
-['ledIdle','ledListening','ledSpeaking','ledMusic','ledMain','ledEdge'].forEach(id=>{$(id).innerHTML=LED.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')});
+['ledIdle','ledListening','ledSpeaking','ledMusic'].forEach(id=>{$(id).innerHTML=LED.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')});
 async function loadState(){try{const s=await api('/api/state');demo=false;
+ if(s.app_version){$('brandVer').textContent='R1 của LỰC V'+s.app_version;const vn=$('verName');if(vn)vn.textContent='R1 của LỰC V'+s.app_version}
  $('dot').classList.add('on');$('conn').textContent='Loa đang sẵn sàng';
  if(s.volume!=null){$('vol').value=s.volume;$('volVal').textContent=s.volume}
  if(s.activation_code){$('actCode').textContent=s.activation_code;$('actMsg').textContent='Vào xiaozhi.me, thêm thiết bị, nhập mã này để kích hoạt loa.'}
@@ -259,8 +261,9 @@ async function loadState(){try{const s=await api('/api/state');demo=false;
  else $('musicState').textContent='Chưa có máy chủ nhạc nên chưa tìm được nhạc YouTube.';
  const am=s.llm_provider?(s.llm_provider==='claude'?'claude':'free'):'xiaozhi';
  document.querySelectorAll('input[name=amode]').forEach(r=>r.checked=r.value===am);setMode(am);
- if(s.led_idle){$('ledIdle').value=s.led_idle;$('ledMain').value=s.led_idle} if(s.led_listening)$('ledEdge').value=s.led_listening;if(s.led_listening)$('ledListening').value=s.led_listening;
- if(s.led_speaking)$('ledSpeaking').value=s.led_speaking;if(s.led_music)$('ledMusic').value=s.led_music;
+ if(s.led_idle)$('ledIdle').value=s.led_idle;if(s.led_listening)$('ledListening').value=s.led_listening;
+ if(s.led_speaking)$('ledSpeaking').value=s.led_speaking;
+ if(!localStorage.getItem('ledGreenFixed')){localStorage.setItem('ledGreenFixed','1');setKey('led_speaking','green');$('ledSpeaking').value='green'}if(s.led_music)$('ledMusic').value=s.led_music;
 }catch(e){demo=true;$('conn').textContent='Bản xem thử giao diện (chưa nối loa)';$('volVal').textContent=$('vol').value}}
 async function setVol(v){$('volVal').textContent=v;if(!demo)try{await api('/api/set?key=volume&value='+v)}catch(e){}}
 async function setKey(k,v){if(demo)return toast('Xem thử: đã chọn '+v);try{await api('/api/set?key='+k+'&value='+encodeURIComponent(v));toast('Đã lưu')}catch(e){toast('Loa chưa nhận được, thử lại sau')}}
